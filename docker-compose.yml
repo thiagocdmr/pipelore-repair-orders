@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: pipelore-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pipelore
+      POSTGRES_PASSWORD: pipelore_password
+      POSTGRES_DB: pipelore_repair_orders
+      POSTGRES_HOST_AUTH_METHOD: md5
+      POSTGRES_INITDB_ARGS: "--auth-host=md5"
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pipelore -d pipelore_repair_orders"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pipelore-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://pipelore:pipelore_password@postgres:5432/pipelore_repair_orders
+      NODE_ENV: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: sh -c "npm run db:push && node server.js"
+
+volumes:
+  postgres_data:
+    driver: local
